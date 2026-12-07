@@ -5,6 +5,7 @@ import spec from "../../../generated/spec.json";
 const { promptOptions, ...library } = spec;
 const systemPrompt = generateSystemPrompt({ library, promptOptions });
 const completionsUrl = "https://api.tokenfactory.nebius.com/v1/chat/completions";
+const loopbackHost = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i;
 
 const chatRequest = z.object({
   messages: z
@@ -13,6 +14,17 @@ const chatRequest = z.object({
 });
 
 export async function POST(request: Request) {
+  const host = request.headers.get("host");
+  const origin = request.headers.get("origin");
+  if (!host || !loopbackHost.test(host) || (origin !== null && origin !== `http://${host}`)) {
+    return Response.json({ error: "Chat is available only from the local planner." }, { status: 403 });
+  }
+
+  const mediaType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  if (mediaType !== "application/json") {
+    return Response.json({ error: "Send chat requests as application/json." }, { status: 415 });
+  }
+
   const body: unknown = await request.json().catch(() => null);
   const parsed = chatRequest.safeParse(body);
   if (!parsed.success || parsed.data.messages.at(-1)?.role !== "user") {
