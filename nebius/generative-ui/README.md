@@ -1,0 +1,29 @@
+# Generative UI trip planner
+
+Describe a trip and get an itinerary rendered as OpenUI cards as the model generates it. Follow up with a new constraint and the model revises the plan using the conversation so far.
+
+## Run locally
+
+Use Node.js 22.13 or later. Create a key in [Nebius Token Factory](https://tokenfactory.nebius.com/) and choose a text model that supports streaming from the [model catalog](https://tokenfactory.nebius.com/models).
+
+```bash
+cd nebius/generative-ui
+npm ci
+cp .env.example .env.local
+```
+
+Set `NEBIUS_API_KEY` and `NEBIUS_MODEL` in `.env.local`, then run:
+
+```bash
+npm run dev
+```
+
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Try **A weekend in Lisbon**, then ask **“Make day two work in the rain.”**
+
+## How it works
+
+1. The OpenUI CLI generates a spec from the same component library that renders the itinerary. The API route uses the spec to generate a system prompt locally.
+2. Agent Interface sends the conversation to `/api/chat`. The server adds the system prompt and starts a streaming Chat Completions request to Nebius Token Factory. The API key stays on the server.
+3. OpenUI's Chat Completions adapter reads the streamed OpenUI Lang and renders the cards as they arrive.
+
+Edit `src/library.ts` to customize the prompt rules or swap in your own components. Run `npm run build` to regenerate the spec and verify the production build without any API credentials.
