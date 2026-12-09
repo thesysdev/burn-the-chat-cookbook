@@ -2,7 +2,8 @@
 
 ## Recipes
 
-- [Generative UI trip planner](./generative-ui/) streams an itinerary from a Nebius Token Factory model into OpenUI cards and lets you refine the plan in a follow-up.
+- [Trip Planner (full showcase)](./trip-planner/) — full-featured OpenUI trip planner (Explore moodboard, Chat with inline photos & MapLibre maps, and Itinerary board) ported to Nebius Token Factory.
+- [Generative UI starter](./generative-ui/) — minimal `<AgentInterface>` cookbook starter streaming composable travel blocks from Nebius Token Factory.
 
 ## References
 
