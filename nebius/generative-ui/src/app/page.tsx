@@ -41,11 +41,15 @@ const starters = [
     prompt: "Plan a two-day Lisbon trip for two people who like bakeries, viewpoints, and trams.",
   },
   {
-    displayText: "Three days in Kyoto",
-    prompt: "Plan three days in Kyoto with quiet temples, local food, and one rainy-day option.",
+    displayText: "Lisbon vs Porto",
+    prompt: "Compare Lisbon vs Porto for a 3-day food and architecture trip, and show standout places.",
   },
   {
-    displayText: "One day in Mumbai",
+    displayText: "Best areas in Kyoto",
+    prompt: "Show the best neighborhoods to stay in Kyoto with quick facts and a photo grid.",
+  },
+  {
+    displayText: "One day in Mumbai on ₹2,500",
     prompt: "Plan a day in Mumbai for a first visit with a budget of ₹2,500 and no taxis.",
   },
 ];

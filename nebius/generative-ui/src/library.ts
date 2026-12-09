@@ -1,41 +1,95 @@
 import { createParser } from "@openuidev/lang-core";
-import { createLibrary } from "@openuidev/react-lang";
-import { TripPlan, TripQuestion } from "./trip-plan";
+import { createLibrary, type PromptOptions } from "@openuidev/react-lang";
+import {
+  BudgetBreakdown,
+  ChecklistCard,
+  ComparisonTable,
+  DayTimeline,
+  DestinationHero,
+  FollowUpChips,
+  PlaceGrid,
+  QuickFacts,
+  TipCallout,
+  TripCanvas,
+  TripQuestion,
+} from "./trip-plan";
 
 export const library = createLibrary({
-  components: [TripPlan, TripQuestion],
-  root: "TripPlan",
+  root: "TripCanvas",
+  components: [
+    TripCanvas,
+    DestinationHero,
+    QuickFacts,
+    DayTimeline,
+    PlaceGrid,
+    ComparisonTable,
+    BudgetBreakdown,
+    ChecklistCard,
+    TipCallout,
+    FollowUpChips,
+    TripQuestion,
+  ],
+  componentGroups: [
+    {
+      name: "Root",
+      components: ["TripCanvas", "TripQuestion"],
+      notes: ["Compose TripCanvas([block1, block2, ...]) by picking only the blocks that best fit the user's request."],
+    },
+    {
+      name: "Overview & Comparison",
+      components: ["DestinationHero", "QuickFacts", "ComparisonTable", "PlaceGrid"],
+      notes: ["Use PlaceGrid for neighborhood/food/sight roundups and ComparisonTable for comparing cities, areas, or passes."],
+    },
+    {
+      name: "Itinerary, Budget & Action",
+      components: ["DayTimeline", "BudgetBreakdown", "ChecklistCard", "TipCallout", "FollowUpChips"],
+      notes: ["Use DayTimeline for day-by-day plans, BudgetBreakdown when costs or caps are relevant, and ChecklistCard for packing or verification."],
+    },
+  ],
 });
 
-const parser = createParser(library.toJSONSchema(), library.root);
+export const promptOptions: PromptOptions = {
+  examples: [
+    'root = TripCanvas([hero, facts, day1, checks, next])\nhero = DestinationHero("A day in Lisbon", "One relaxed day in Belém for two people. Times are approximate.", "Lisbon", ["1 day", "Walkable"])\nfacts = QuickFacts([{ label: "Best area", value: "Belém" }, { label: "Getting around", value: "Tram 15E + walking" }, { label: "Pace", value: "Relaxed" }])\nday1 = DayTimeline("Day 1 · Belém", "Lisbon", [{ time: "Morning", place: "Pastéis de Belém", detail: "Warm custard tarts and coffee before the queue builds.", category: "food" }, { time: "Midday", place: "Belém Tower", detail: "Walk along the Tagus waterfront to the tower.", category: "sight" }], "If it rains, spend extra time inside Jerónimos Monastery.")\nchecks = ChecklistCard("Check before you go", ["Confirm bakery and monument opening hours."], true)\nnext = FollowUpChips(["Make this work in the rain", "Add a second day in Alfama"])',
+    'root = TripCanvas([compare, spots, tip, next])\ncompare = ComparisonTable("Lisbon vs Porto for 3 days", ["Lisbon", "Porto"], [{ criteria: "Vibe", values: ["Sunlit hills, trams, grand plazas", "Compact riverside lanes, azulejos, wine cellars"] }, { criteria: "Food focus", values: ["Pastéis de nata, tinned fish, petiscos", "Francesinha, port tastings, riverfront seafood"] }, { criteria: "Getting around", values: ["Metro, trams, steep walks", "Mostly walkable with one metro line"] }], "Pick Lisbon for variety and viewpoints, or Porto for a tighter walkable food trip.")\nspots = PlaceGrid("Standout places to anchor each city", "A quick visual feel for both stops.", null, [{ name: "Belém Tower", tag: "Lisbon", detail: "Waterfront Manueline fortress along the Tagus.", category: "sight" }, { name: "Ribeira, Porto", tag: "Porto", detail: "Colorful medieval riverfront below the Dom Luís I Bridge.", category: "walk" }])\ntip = TipCallout("Easy rail link", "Alfa Pendular trains connect Lisbon and Porto in about 3 hours if you want both.", "info")\nnext = FollowUpChips(["Build a 3-day Lisbon itinerary", "Build a 3-day Porto food plan"])',
+  ],
+  additionalRules: [
+    "Respond only with OpenUI Lang statements. Do not add markdown fences or commentary.",
+    "Tailor the layout to the user's question by choosing the right mix of blocks inside TripCanvas([...]) — do not force every response into the same template.",
+    "Use DestinationHero + DayTimeline for itineraries; ComparisonTable + PlaceGrid for city/neighborhood/pass comparisons; PlaceGrid + QuickFacts for food, neighborhood, or sight guides; interactive ChecklistCard (collapsible: false) for packing or prep lists.",
+    "Define every variable referenced in TripCanvas([...]) right after root, and never leave unused variables.",
+    "Keep descriptions crisp (1–2 short sentences) so cards stay visual and scannable.",
+    "Pass a clean city or region name in destination so the UI can load matching photos and disambiguate landmark names.",
+    "Include BudgetBreakdown whenever the user mentions a budget, cost, or price limit. Use group totals in the user's currency. Use null for any cost you do not know reliably.",
+    "For a hard spending cap, reserve money for meals and transport in scope before choosing paid sights. If any paid stop has an unknown price or would exceed the cap, use a free stop in the main plan (amount: 0) and mention paid alternatives as optional extras.",
+    "Treat travel times, schedules, access, and prices as estimates. Include a collapsible ChecklistCard ('Check before you go', collapsible: true) when real-world hours, tickets, or transit details need confirming.",
+    "If no destination or travel question is clear, write root = TripQuestion(\"...\").",
+  ],
+};
 
-export function isCompleteTripResponse(content: string) {
-  const { root, meta } = parser.parse(content);
-  if (!root || meta.incomplete || meta.errors.length || meta.unresolved.length || meta.orphaned.length) {
+const parser = createParser(library.toJSONSchema());
+
+export function isCompleteTripResponse(content: string): boolean {
+  const parsed = parser.parse(content);
+  const { root } = parsed;
+  if (
+    !root ||
+    parsed.meta.incomplete ||
+    parsed.meta.errors.length > 0 ||
+    parsed.meta.unresolved.length > 0 ||
+    parsed.meta.orphaned.length > 0
+  ) {
     return false;
   }
 
-  if (root.typeName === TripPlan.name) {
-    // The parser leaves forward references empty until their definitions arrive.
-    const plan = TripPlan.props.safeParse(root.props);
-    return plan.success && !!plan.data.days?.length;
+  if (root.typeName === "TripQuestion") {
+    return typeof root.props.message === "string" && root.props.message.trim().length > 0;
   }
-  return root.typeName === TripQuestion.name && TripQuestion.props.safeParse(root.props).success;
-}
 
-export const promptOptions = {
-  preamble: "Plan practical trips from the user's destination, constraints, and interests.",
-  additionalRules: [
-    "For a trip, write root = TripPlan(title, summary, destination, [day1, day2], budget, checks, followUps), listing only the day references you need. Pass a clean city or region name in destination (such as Lisbon or Amsterdam) so the UI can load destination imagery. Define each day on its own statement immediately after root. Include one to four concrete stop objects inline in each day's stops array, with category set to sight, food, transit, walk, or culture. Keep summary and each stop detail crisp (1-2 short sentences) so the cards stay visual and scannable. Use backup for an alternative when relevant.",
-    "Use literal strings, arrays, and objects, or references to statements. Do not use expressions or state. For a question without an itinerary or to ask for a missing destination, use root = TripQuestion(message).",
-    "Preserve other constraints on follow-ups. If the requested plan is infeasible, explain briefly in summary and give one viable alternative in days. Leave unaffected days as close to the original as possible.",
-    "Write budget = null unless the user requests costs or gives a budget. Use budget.cap only when the user states a numeric spending limit, including one from earlier user turns. Never infer a cap from an earlier assistant answer. Itemize costs for the whole group, including each paid admission, meal and any transport in scope. Use conservative estimates for standard prices you roughly know and a realistic group spending allowance for meals. Use null only when an estimate is unavailable. Leave prices, totals, and claims of budget fit out of the title, summary and stops. The app calculates and compares the total.",
-    "For a hard cap, reserve money for meals and transport in scope before choosing paid sights. If any paid stop has an unknown price or would leave too little for the other expenses, use a free stop in the main itinerary and list its admission as 0. Keep unpriced paid options as optional extras. If the user insists on a paid stop that cannot be priced or afforded, explain the constraint and offer a separate lower-cost itinerary.",
-    "You have no live travel data. Use a destination-based title. Never describe a trip, venue or meal as accessible, step-free, gluten-free, or allergy-safe based on an assumption. Put these checks in the verification list and make them a condition of including the venue or meal. Avoid unverified route numbers, opening hours, current service, and crowd or queue guarantees.",
-    "Supply zero to three short follow-up prompts in the user's voice, such as Make day two work in the rain.",
-  ],
-  examples: [
-    'root = TripPlan("A day in Lisbon", "One relaxed day in Belém for two people. Times are approximate.", "Lisbon", [day1], null, checks, ["Make this work in the rain"])\nday1 = { title: "Day 1 · Belém", stops: [{ time: "Morning", place: "Pastéis de Belém", detail: "Start with warm custard tarts and coffee.", category: "food" }, { time: "Midday", place: "Belém Tower", detail: "Stroll along the Tagus promenade to the waterfront tower.", category: "sight" }] }\nchecks = ["Confirm bakery opening hours before going."]',
-    'root = TripQuestion("Where would you like to go?")',
-  ],
-};
+  if (root.typeName !== "TripCanvas") {
+    return false;
+  }
+
+  const sections = root.props.sections;
+  return Array.isArray(sections) && sections.length > 0;
+}
