@@ -74,7 +74,7 @@ export const TripPlan = defineComponent({
         detail: text,
       })).min(1).max(8),
       backup: text.optional().describe("Weather or accessibility alternative when relevant"),
-    })).min(1).max(14).nullish(),
+    })).min(1).nullish(),
     budget: budgetSchema.nullish(),
     checks: z.array(text).max(8).nullish().describe("Important details to verify with official sources before relying on the plan"),
     followUps: z.array(text).max(3).nullish().describe("Short optional user requests that refine this trip"),
