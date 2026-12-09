@@ -54,14 +54,18 @@ export function ItineraryProvider({ trip, children }: { trip: string; children: 
   const [items, setStored] = useState<ItineraryItem[]>([]);
   const current = useRef({ trip, items });
   current.current = { trip, items };
-  // Every change is saved in the browser at once.
-  const setItems = useCallback((next: ItineraryItem[] | ((list: ItineraryItem[]) => ItineraryItem[])) => {
-    setStored((list) => {
-      const value = typeof next === "function" ? next(list) : next;
-      if (current.current.trip) writeBoard(current.current.trip, value);
-      return value;
-    });
-  }, []);
+  // Every change is saved in the browser at once; ignore stale writes from an earlier trip.
+  const setItems = useCallback(
+    (next: ItineraryItem[] | ((list: ItineraryItem[]) => ItineraryItem[])) => {
+      if (current.current.trip !== trip) return;
+      setStored((list) => {
+        const value = typeof next === "function" ? next(list) : next;
+        if (trip) writeBoard(trip, value);
+        return value;
+      });
+    },
+    [trip],
+  );
   useEffect(() => {
     if (!trip) return;
     setStored(readBoard(trip) ?? []);
