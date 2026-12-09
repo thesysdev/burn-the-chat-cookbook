@@ -7,3 +7,53 @@ body {
 main {
   height: 100dvh;
 }
+
+.trip-plan {
+  display: grid;
+  gap: 16px;
+}
+
+.trip-plan,
+.trip-message {
+  color: var(--openui-text-neutral-primary);
+}
+
+.trip-plan :is(h2, h3, p),
+.trip-budget,
+.trip-budget dd,
+.trip-stops,
+.trip-checks {
+  margin: 0;
+}
+
+.trip-stops,
+.trip-checks {
+  display: grid;
+  gap: 8px;
+  padding-left: 20px;
+}
+
+.trip-budget {
+  display: grid;
+  gap: 8px;
+}
+
+.trip-budget > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.trip-budget dd {
+  white-space: nowrap;
+}
+
+.trip-total {
+  font-weight: 600;
+}
+
+.trip-follow-ups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

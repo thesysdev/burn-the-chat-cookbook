@@ -1,20 +1,39 @@
 "use client";
 
-import { ThemeProvider } from "@openuidev/intelligent-ui-library";
+import { parseMessage } from "@openuidev/lang-core";
+import { Renderer } from "@openuidev/react-lang";
 import {
   AgentInterface,
+  type AssistantMessageComponent,
   fetchLLM,
   openAIAdapter,
   openAIMessageFormat,
   useSystemThemeMode,
 } from "@openuidev/react-ui";
-import { library } from "../library";
+import { useMemo } from "react";
+import { isCompleteTripResponse, library } from "../library";
 
 const llm = fetchLLM({
   url: "/api/chat",
   streamAdapter: openAIAdapter(),
   messageFormat: openAIMessageFormat,
 });
+
+const TripResponse: AssistantMessageComponent = ({ message, isStreaming }) => {
+  const { content } = parseMessage(message.content ?? "", { streaming: isStreaming });
+  const isComplete = useMemo(
+    () => !isStreaming && isCompleteTripResponse(content),
+    [content, isStreaming],
+  );
+
+  if (!isStreaming && !isComplete) {
+    return <p className="trip-message" role="status">I couldn’t generate a complete itinerary. Try asking again or narrowing down the trip.</p>;
+  }
+
+  return <Renderer response={content} library={library} isStreaming={isStreaming} />;
+};
+
+const components = { AssistantMessage: TripResponse };
 
 const starters = [
   {
@@ -36,21 +55,20 @@ export default function TripPlanner() {
 
   return (
     <main>
-      <ThemeProvider mode={mode}>
-        <AgentInterface
-          agentName="Trip Planner"
-          llm={llm}
-          componentLibrary={library}
-          theme={{ mode }}
-          starters={starters}
-        >
-          <AgentInterface.Welcome
-            title="Where are you headed?"
-            description="Share a destination and what you like to do. Get a day-by-day itinerary you can refine."
-          />
-          <AgentInterface.Composer placeholder="Tell me about your trip…" />
-        </AgentInterface>
-      </ThemeProvider>
+      <AgentInterface
+        agentName="Trip Planner"
+        llm={llm}
+        componentLibrary={library}
+        components={components}
+        theme={{ mode }}
+        starters={starters}
+      >
+        <AgentInterface.Welcome
+          title="Where are you headed?"
+          description="Share a destination and what you like to do. Get a day-by-day itinerary you can refine."
+        />
+        <AgentInterface.Composer placeholder="Tell me about your trip…" />
+      </AgentInterface>
     </main>
   );
 }
