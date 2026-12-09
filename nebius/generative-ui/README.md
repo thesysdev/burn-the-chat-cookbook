@@ -4,7 +4,7 @@ Describe a trip and get an itinerary rendered as OpenUI cards as the model gener
 
 ## Run locally
 
-Use Node.js 22.13 or later. Create a key in [Nebius Token Factory](https://tokenfactory.nebius.com/) and choose a text model that supports streaming from the [model catalog](https://tokenfactory.nebius.com/models).
+Use Node.js 22.13 or later and create a key in [Nebius Token Factory](https://tokenfactory.nebius.com/). This recipe uses `deepseek-ai/DeepSeek-V4.1-Flash-1017`.
 
 ```bash
 cd nebius/generative-ui
@@ -12,7 +12,7 @@ npm ci
 cp .env.example .env.local
 ```
 
-Set `NEBIUS_API_KEY` and `NEBIUS_MODEL` in `.env.local`, then run:
+Set `NEBIUS_API_KEY` in `.env.local`, then run:
 
 ```bash
 npm run dev

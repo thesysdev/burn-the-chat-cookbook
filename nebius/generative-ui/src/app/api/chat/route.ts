@@ -5,6 +5,7 @@ import spec from "../../../generated/spec.json";
 const { promptOptions, ...library } = spec;
 const systemPrompt = generateSystemPrompt({ library, promptOptions });
 const completionsUrl = "https://api.tokenfactory.nebius.com/v1/chat/completions";
+const model = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
 const loopbackHost = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i;
 
 const chatRequest = z.object({
@@ -32,10 +33,9 @@ export async function POST(request: Request) {
   }
 
   const apiKey = process.env.NEBIUS_API_KEY?.trim();
-  const model = process.env.NEBIUS_MODEL?.trim();
-  if (!apiKey || !model) {
+  if (!apiKey) {
     return Response.json(
-      { error: "Set NEBIUS_API_KEY and NEBIUS_MODEL in .env.local." },
+      { error: "Set NEBIUS_API_KEY in .env.local." },
       { status: 503 },
     );
   }
