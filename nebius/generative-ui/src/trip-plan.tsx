@@ -33,23 +33,27 @@ type StopCategory = z.infer<typeof stopCategory>;
 
 const photoCache = new Map<string, string | null>();
 
-function usePlacePhoto(query: string | undefined, enabled: boolean) {
+function usePlacePhoto(query: string | undefined, enabled: boolean, near?: string) {
   const trimmed = query?.trim() ?? "";
-  const [url, setUrl] = useState<string | null>(() => (trimmed ? photoCache.get(trimmed) ?? null : null));
+  const nearTrimmed = near?.trim() ?? "";
+  const cacheKey = `${trimmed}::${nearTrimmed}`;
+  const [url, setUrl] = useState<string | null>(() => (trimmed ? photoCache.get(cacheKey) ?? null : null));
 
   useEffect(() => {
     if (!enabled || trimmed.length < 2) return;
-    if (photoCache.has(trimmed)) {
-      setUrl(photoCache.get(trimmed) ?? null);
+    if (photoCache.has(cacheKey)) {
+      setUrl(photoCache.get(cacheKey) ?? null);
       return;
     }
     let cancelled = false;
     const controller = new AbortController();
-    fetch(`/api/photo?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal })
+    const params = new URLSearchParams({ q: trimmed });
+    if (nearTrimmed) params.set("near", nearTrimmed);
+    fetch(`/api/photo?${params.toString()}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : { url: null }))
       .then((data: { url?: string | null }) => {
         const next = typeof data.url === "string" ? data.url : null;
-        photoCache.set(trimmed, next);
+        photoCache.set(cacheKey, next);
         if (!cancelled) setUrl(next);
       })
       .catch(() => {
@@ -59,7 +63,7 @@ function usePlacePhoto(query: string | undefined, enabled: boolean) {
       cancelled = true;
       controller.abort();
     };
-  }, [trimmed, enabled]);
+  }, [trimmed, nearTrimmed, cacheKey, enabled]);
 
   return url;
 }
@@ -93,14 +97,16 @@ function CategoryIcon({ category, place }: { category?: StopCategory; place: str
 
 function StopThumbnail({
   place,
+  destination,
   category,
   enabled,
 }: {
   place: string;
+  destination?: string;
   category?: StopCategory;
   enabled: boolean;
 }) {
-  const photoUrl = usePlacePhoto(place, enabled);
+  const photoUrl = usePlacePhoto(place, enabled, destination);
   const [failed, setFailed] = useState(false);
 
   if (photoUrl && !failed) {
@@ -291,6 +297,7 @@ export const TripPlan = defineComponent({
                 <li className="trip-stop-row" key={stopIndex}>
                   <StopThumbnail
                     place={stop.place}
+                    destination={props.destination ?? undefined}
                     category={stop.category ?? undefined}
                     enabled={!isStreaming}
                   />
