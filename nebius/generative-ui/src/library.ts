@@ -115,6 +115,20 @@ export function isCompleteTripResponse(content: string): boolean {
       );
       if (!validStops) return false;
     }
+
+    if (node.typeName === "ComparisonTable") {
+      const columns = node.props?.columns;
+      const rows = node.props?.rows;
+      if (!Array.isArray(columns) || columns.length < 2 || !Array.isArray(rows) || rows.length < 2) {
+        return false;
+      }
+      const validRows = rows.every((row) => {
+        if (!row || typeof row !== "object") return false;
+        const values = (row as Record<string, unknown>).values;
+        return Array.isArray(values) && values.length === columns.length;
+      });
+      if (!validRows) return false;
+    }
   }
 
   return true;
