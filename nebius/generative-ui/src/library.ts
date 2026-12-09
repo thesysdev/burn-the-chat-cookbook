@@ -91,5 +91,31 @@ export function isCompleteTripResponse(content: string): boolean {
   }
 
   const sections = root.props.sections;
-  return Array.isArray(sections) && sections.length > 0;
+  if (!Array.isArray(sections) || sections.length === 0) {
+    return false;
+  }
+
+  for (const section of sections) {
+    if (!section || typeof section !== "object" || !("typeName" in section)) {
+      return false;
+    }
+    const node = section as { typeName?: string; props?: Record<string, unknown> };
+    if (node.typeName === "DayTimeline") {
+      const stops = node.props?.stops;
+      if (!Array.isArray(stops) || stops.length === 0) {
+        return false;
+      }
+      const validStops = stops.every(
+        (stop) =>
+          Boolean(stop) &&
+          typeof stop === "object" &&
+          typeof (stop as Record<string, unknown>).time === "string" &&
+          typeof (stop as Record<string, unknown>).place === "string" &&
+          typeof (stop as Record<string, unknown>).detail === "string",
+      );
+      if (!validStops) return false;
+    }
+  }
+
+  return true;
 }
