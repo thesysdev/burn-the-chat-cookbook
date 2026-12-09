@@ -1,2 +1,12 @@
-# burn-the-chat-cookbook
-Burn the Chat recipes for building generative interfaces with OpenUI.
+# Burn the Chat Cookbook
+
+Examples for building generative interfaces with OpenUI.
+
+## Providers
+
+- [Nebius](./nebius/) — recipes using Nebius Token Factory.
+
+## References
+
+- [OpenUI examples](https://github.com/thesysdev/openui/tree/main/examples)
+- [Nebius Token Factory Cookbook](https://github.com/nebius/token-factory-cookbook)
