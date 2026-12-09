@@ -398,10 +398,10 @@ export const ComparisonTable = defineComponent({
 const budgetSchema = z.object({
   title: text.nullish(),
   currency: z.string().regex(/^[A-Z]{3}$/).describe("ISO 4217 currency, such as EUR, INR or JPY"),
-  cap: amount.nullable().describe("Spending cap for the entire group, or null if unspecified"),
+  cap: amount.nullish().describe("Spending cap for the entire group, or null if unspecified"),
   items: z.array(z.object({
     label: text,
-    amount: amount.nullable().describe("Estimated amount for the entire group in currency units, or null if unknown"),
+    amount: amount.nullish().describe("Estimated amount for the entire group in currency units, or null if unknown"),
   })).min(1).max(50),
 });
 
@@ -423,9 +423,9 @@ export const BudgetBreakdown = defineComponent({
     const toMinorUnits = (value: number) => Math.round(value * minorUnitsPerUnit);
     const formatMinorUnits = (value: number) => money.format(value / minorUnitsPerUnit);
     const totalMinor = budget.items.reduce((sum, item) => sum + toMinorUnits(item.amount ?? 0), 0);
-    const capMinor = budget.cap === null ? null : toMinorUnits(budget.cap);
-    const hasUnknownCosts = budget.items.some((item) => item.amount === null);
-    const hasPricedItems = budget.items.some((item) => item.amount !== null);
+    const capMinor = budget.cap == null ? null : toMinorUnits(budget.cap);
+    const hasUnknownCosts = budget.items.some((item) => item.amount == null);
+    const hasPricedItems = budget.items.some((item) => item.amount != null);
     const overCap = capMinor !== null && totalMinor > capMinor;
     const pct = capMinor && capMinor > 0 ? Math.min(100, Math.round((totalMinor / capMinor) * 100)) : 0;
     const statusTag = !hasPricedItems
@@ -459,7 +459,7 @@ export const BudgetBreakdown = defineComponent({
           {budget.items.map((item, index) => (
             <div key={index}>
               <dt>{item.label}</dt>
-              <dd>{item.amount === null ? "Check price" : formatMinorUnits(toMinorUnits(item.amount))}</dd>
+              <dd>{item.amount == null ? "Check price" : formatMinorUnits(toMinorUnits(item.amount))}</dd>
             </div>
           ))}
           {hasPricedItems && (
