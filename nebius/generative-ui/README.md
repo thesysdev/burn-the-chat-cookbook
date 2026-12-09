@@ -28,5 +28,6 @@ Follow-ups work in the active chat. This recipe uses the default in-memory threa
 2. Agent Interface sends the conversation as same-origin JSON to `/api/chat` on loopback. The server adds the system prompt and starts a streaming Chat Completions request to Nebius Token Factory. The recipe sets `reasoning_effort` to `none` so DeepSeek can start streaming itinerary text sooner. The API key stays on the server.
 3. OpenUI's Chat Completions adapter reads the streamed OpenUI Lang. The trip-specific components require stops for each day. The planner checks the finished response and shows a retry message if it is incomplete.
 4. The budget card adds up the model's itemized estimates and flags missing prices or a known overage. Current prices, travel times, and access details need to be confirmed with venues and operators.
+5. Destination banners and landmark stop thumbnails load via a local `/api/photo` route backed by Wikipedia's public `pageimages` API (no extra API key), falling back to category icons when no exact JPEG photo matches.
 
 Edit `src/library.ts` to customize the prompt rules or swap in your own components. Run `npm run build` to regenerate the spec and verify the production build without any API credentials.
