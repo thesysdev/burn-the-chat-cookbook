@@ -1,6 +1,18 @@
 const loopbackHost = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i;
 const jpegPhoto = /\.jpe?g(?:\?|$)/i;
-const nonPhoto = /(?:logo|icon|flag|coat_of_arms|locator_map|blank_map|diagram|emblem|seal|wordmark)/i;
+const nonPhoto = /(?:^|[\s/_.-])(?:logo|icon|flag|coat_of_arms|locator_map|blank_map|diagram|emblem|seal|wordmark)(?:[\s/_.-]|$)/i;
+
+function isPhotoUrl(src: string) {
+  if (!jpegPhoto.test(src)) return false;
+  const rawName = src.split("?")[0].split("/").pop() ?? "";
+  let filename = rawName;
+  try {
+    filename = decodeURIComponent(rawName);
+  } catch {
+    // Keep the raw path segment if percent-decoding fails.
+  }
+  return !nonPhoto.test(filename);
+}
 const cache = new Map<string, { url: string | null; title?: string }>();
 const maxCacheEntries = 200;
 
@@ -34,7 +46,7 @@ async function lookupWikipediaPhoto(query: string): Promise<{ url: string | null
   if (!page || page.missing !== undefined) return { url: null };
 
   const src = page.thumbnail?.source;
-  if (src && jpegPhoto.test(src) && !nonPhoto.test(src)) {
+  if (src && isPhotoUrl(src)) {
     return { url: src, title: page.title };
   }
   return { url: null };
