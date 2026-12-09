@@ -23,7 +23,7 @@ Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Try **A weekend in Lisbon**
 ## How it works
 
 1. The OpenUI CLI generates a spec from the same component library that renders the itinerary. The API route uses the spec to generate a system prompt locally.
-2. Agent Interface sends the conversation as same-origin JSON to `/api/chat` on loopback. The server adds the system prompt and starts a streaming Chat Completions request to Nebius Token Factory. The API key stays on the server.
+2. Agent Interface sends the conversation as same-origin JSON to `/api/chat` on loopback. The server adds the system prompt and starts a streaming Chat Completions request to Nebius Token Factory. The recipe sets `reasoning_effort` to `none` so DeepSeek can start streaming itinerary text sooner. The API key stays on the server.
 3. OpenUI's Chat Completions adapter reads the streamed OpenUI Lang and renders the cards as they arrive.
 
 Edit `src/library.ts` to customize the prompt rules or swap in your own components. Run `npm run build` to regenerate the spec and verify the production build without any API credentials.

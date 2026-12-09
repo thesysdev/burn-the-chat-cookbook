@@ -49,6 +49,7 @@ export async function POST(request: Request) {
       },
       body: JSON.stringify({
         model,
+        reasoning_effort: "none",
         messages: [{ role: "system", content: systemPrompt }, ...parsed.data.messages],
         stream: true,
       }),
