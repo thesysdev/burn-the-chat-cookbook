@@ -4,13 +4,13 @@ import { Button, Card, CardHeader } from "@openuidev/react-ui";
 import { z } from "zod";
 
 const text = z.string().trim().min(1);
-const amount = z.number().int().min(0).max(1_000_000_000);
+const amount = z.number().min(0).max(1_000_000_000);
 const budgetSchema = z.object({
   currency: z.string().regex(/^[A-Z]{3}$/).describe("ISO 4217 currency, such as EUR, INR or JPY"),
   cap: amount.nullable().describe("Spending cap for the entire group, or null if unspecified"),
   items: z.array(z.object({
     label: text,
-    amount: amount.nullable().describe("Estimated amount for the entire group in whole currency units, or null if unknown"),
+    amount: amount.nullable().describe("Estimated amount for the entire group in currency units, or null if unknown"),
   })).min(1).max(50),
 });
 
@@ -18,10 +18,14 @@ function Budget({ budget }: { budget: z.infer<typeof budgetSchema> }) {
   const money = new Intl.NumberFormat("en", {
     style: "currency",
     currency: budget.currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
+    trailingZeroDisplay: "stripIfInteger",
   });
-  const total = budget.items.reduce((sum, item) => sum + (item.amount ?? 0), 0);
+  // Sum minor units so equal totals and caps compare exactly.
+  const minorUnitsPerUnit = 10 ** (money.resolvedOptions().maximumFractionDigits ?? 2);
+  const toMinorUnits = (value: number) => Math.round(value * minorUnitsPerUnit);
+  const formatMinorUnits = (value: number) => money.format(value / minorUnitsPerUnit);
+  const totalMinor = budget.items.reduce((sum, item) => sum + toMinorUnits(item.amount ?? 0), 0);
+  const capMinor = budget.cap === null ? null : toMinorUnits(budget.cap);
   const hasUnknownCosts = budget.items.some((item) => item.amount === null);
   const hasPricedItems = budget.items.some((item) => item.amount !== null);
 
@@ -32,24 +36,24 @@ function Budget({ budget }: { budget: z.infer<typeof budgetSchema> }) {
         {budget.items.map((item, index) => (
           <div key={index}>
             <dt>{item.label}</dt>
-            <dd>{item.amount === null ? "Check price" : money.format(item.amount)}</dd>
+            <dd>{item.amount === null ? "Check price" : formatMinorUnits(toMinorUnits(item.amount))}</dd>
           </div>
         ))}
         {hasPricedItems && (
           <div className="trip-total">
             <dt>{hasUnknownCosts ? "Subtotal of priced items" : "Estimated total"}</dt>
-            <dd>{money.format(total)}</dd>
+            <dd>{formatMinorUnits(totalMinor)}</dd>
           </div>
         )}
-        {budget.cap !== null && (
+        {capMinor !== null && (
           <div>
             <dt>Budget limit</dt>
-            <dd>{money.format(budget.cap)}</dd>
+            <dd>{formatMinorUnits(capMinor)}</dd>
           </div>
         )}
       </dl>
-      {budget.cap !== null && total > budget.cap && (
-        <p>Priced items exceed the limit by {money.format(total - budget.cap)}.</p>
+      {capMinor !== null && totalMinor > capMinor && (
+        <p>Priced items exceed the limit by {formatMinorUnits(totalMinor - capMinor)}.</p>
       )}
       {hasUnknownCosts && <p>Confirm unpriced items to establish the full cost.</p>}
     </Card>
