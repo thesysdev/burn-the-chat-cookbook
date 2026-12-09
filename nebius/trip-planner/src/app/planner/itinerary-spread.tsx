@@ -65,7 +65,7 @@ export function placesIn(programs: string[]): Saveable[] {
   };
   const str = String.raw`"((?:[^"\\]|\\.)*)"`;
   for (const program of programs) {
-    for (const m of program.matchAll(new RegExp(String.raw`\b(Item|Stop|Pick|Side)\(\s*${str}\s*,\s*${str}`, "g")))
+    for (const m of program.matchAll(new RegExp(String.raw`\b(Item|Stop|Side)\(\s*${str}\s*,\s*${str}`, "g")))
       push(m[1] === "Item" ? m[3] : m[2], m[3]);
     for (const m of program.matchAll(new RegExp(String.raw`\bTile\(\s*${str}`, "g"))) push(m[1], m[1]);
     for (const m of program.matchAll(new RegExp(String.raw`\bDish\(\s*${str}\s*,\s*${str}`, "g"))) push(m[1], m[2], "food");
