@@ -122,7 +122,7 @@ export function ChatView({ turns, onTurn }: { turns: ChatTurnData[]; onTurn: (tu
                   streaming={writing}
                   send={!pending && i === all.length - 1 ? send : undefined}
                   answer={all[i + 1]?.prompt}
-                  programs={programs.slice(0, i)}
+                  programs={programs.slice(0, i + 1)}
                 />
               </article>
             );
