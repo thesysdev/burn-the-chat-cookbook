@@ -52,7 +52,7 @@ The server numbers the sentences in each source. The model picks a source and a 
 
 ### Follow a lead
 
-The cost lead asks for `Rate` blocks. [The rate parser](./src/edition.ts) reads explicit monthly dollar prices per seat, person or user from the excerpt. The slider calculates annual totals locally in cents.
+The cost lead asks for `Rate` blocks. [The rate parser](./src/edition.ts) reads monthly prices per seat, person or user. It treats a plain dollar sign as USD and skips sentences with multiple dollar amounts or other currency prefixes such as CA$. The slider calculates annual totals locally in cents.
 
 Research leads search Reddit for more perspectives. Product comparison leads can also return `Option` blocks with setup effort and trade-offs. Select an option to search for its name plus “switched back”. The server tries to expand up to two truncated posts. It looks for a quote with return language from the new results and shows an empty finding when none qualifies. Expand the search results to check the direction of a move and read each discussion in context.
 
