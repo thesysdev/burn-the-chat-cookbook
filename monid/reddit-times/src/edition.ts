@@ -35,11 +35,17 @@ export function sentences(source: Source) {
 export function monthlyRate(quote: string) {
   // Rate references a sentence, so two prices cannot be assigned to products reliably.
   if (quote.indexOf("$") !== quote.lastIndexOf("$")) return null;
-  // The calculator displays USD. Exclude other dollar prefixes and currency labels.
-  if (/\b(?:CAD|AUD|NZD|HKD|SGD|Canadian dollars?|Australian dollars?)\b/i.test(quote))
-    return null;
   const match = quote.match(
-    /(?<![\p{L}\d])(?:USD?)?\$(\d{1,6}(?:\.\d{1,2})?)\s*(?:(?:per |a |\/\s*)(?:seat|user|person)\s*(?:per |a |\/\s*)month|(?:per |a |\/\s*)month\s*(?:per |a |\/\s*)(?:seat|user|person))\b/iu,
+    /(?<![\p{L}\d])(?:USD?\s*)?\$(\d{1,6}(?:\.\d{1,2})?)\s*(?:USD\s*)?(?:(?:per |a |\/\s*)(?:seat|user|person)\s*(?:per |a |\/\s*)month|(?:per |a |\/\s*)month\s*(?:per |a |\/\s*)(?:seat|user|person))\b/iu,
   );
-  return match ? Math.round(Number(match[1]) * 100) : null;
+  if (match?.index === undefined) return null;
+
+  // Only treat currency labels next to the rate as currency, e.g. CAD software can cost USD.
+  const before = quote.slice(0, match.index);
+  const after = quote.slice(match.index + match[0].length);
+  if (/\b(?:CAD|AUD|NZD|HKD|SGD|Canadian dollars?|Australian dollars?)\s*$/i.test(before))
+    return null;
+  if (/^\s*\(?(?:CAD|AUD|NZD|HKD|SGD|Canadian dollars?|Australian dollars?)\b/i.test(after))
+    return null;
+  return Math.round(Number(match[1]) * 100);
 }
