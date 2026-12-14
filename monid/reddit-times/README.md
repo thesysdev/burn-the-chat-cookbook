@@ -1,0 +1,61 @@
+# The Reddit Times
+
+Turn a public Reddit discussion into an interactive newspaper. The model writes OpenUI Lang to choose the headline, quotes and leads. Each lead can open a different tool on the page.
+
+This recipe adapts the newspaper layout and source-checking approach from [The HN Times](https://github.com/thesysdev/hntimes) to [Monid’s Free Social API](https://monid.ai/lp/free-social-api).
+
+## Run the sample
+
+Use Node.js 22.13 or newer. From the root of the cookbook, run
+
+```sh
+cd monid/reddit-times
+npm ci
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000). The sample uses fictional comments, illustrative prices and saved OpenUI programs. It works without keys.
+
+1. Select **Too expensive**. Move the slider from five people to one. A $12 monthly seat goes from $720 to $144 a year.
+2. Select **What did they switch to?** The calculator gives way to a comparison of Obsidian and Google Docs.
+3. Choose **Find people who switched back** under each option. Compare what brought each team back. Expand an author’s name to read the source text.
+
+## Print a live edition
+
+Copy [.env.example](./.env.example) to `.env.local` in this directory. Set `MONID_API_KEY` and `OPENAI_API_KEY`, then restart the server. Both keys stay on the server. Monid requests set `maxCost: 0` and count toward its free limits. OpenAI generation is billed separately.
+
+Paste a public post URL containing `/comments/` or a `https://redd.it/<post-id>` link and select **Print edition**. For Reddit share links containing `/s/`, open the post first and copy its full URL. The model chooses leads from the retrieved comments, so different discussions produce different tools.
+
+## How the recipe works
+
+### Read the thread
+
+[The Monid client](./src/monid.ts) extracts a post ID and calls two tools in parallel. On follow-up requests the server reads the thread again so it can verify the evidence independently.
+
+| Monid endpoint | Input | Use |
+| --- | --- | --- |
+| `/free/reddit/post` | `post` | Get the title and original post |
+| `/free/reddit/comments` | `post`, `limit: 20` | Collect the voices behind the story |
+| `/free/reddit/search` | `query`, `limit: 8`, `postedWithin: "all-time"` | Find related public discussions |
+
+### Generate the controls
+
+[The component library](./src/library.tsx) defines five OpenUI components. The predev and prebuild scripts generate the library specification. [The edition route](./src/app/api/edition/route.ts) uses it to prompt GPT-4.1 mini. For example, a front page can ask the reader to follow a cost lead and quote its source.
+
+```text
+root = Paper("The price of an empty seat", "One team is rethinking its wiki bill.", [cost, voice])
+cost = Lead("Too expensive", "Estimate the yearly bill.", "cost", "Team subscriptions")
+voice = Quote(1, "We paid $12 per seat per month for Notion.")
+```
+
+The route parses the program, checks source indexes and filters out excerpts missing from the cited text after whitespace normalization. [The page](./src/app/page.tsx) renders the checked program with OpenUI’s `Renderer`. Expand an attribution to inspect the retrieved text and open the original thread. Headlines, summaries and trade-offs are model interpretations.
+
+### Follow a lead
+
+The cost lead asks for `Rate` blocks. [The rate parser](./src/edition.ts) reads explicit monthly dollar prices per seat, person or user from the excerpt. The slider calculates annual totals locally in cents.
+
+A research lead searches Reddit and can return `Option` blocks with setup effort and trade-offs. Select an option to search for its name plus “switched back”. The server tries to expand up to two truncated posts. It looks for a quote with return language from the new results and shows an empty finding when none qualifies. Expand the search results to check the direction of a move and read each discussion in context.
+
+## Verify
+
+Run `npm run verify` to regenerate the OpenUI specification, type-check and build the Next.js app. Use the sample steps above to exercise each path. [Sample programs](./src/sample.ts) are a starting point for experimenting with different layouts offline.
