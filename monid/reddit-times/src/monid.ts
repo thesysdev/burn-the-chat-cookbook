@@ -67,19 +67,20 @@ async function run<T>(
     }),
     signal,
   });
-  if (response.status === 429)
+  const result = await response.json().catch(() => null);
+  const providerStatus = result?.providerResponse?.httpStatus;
+  if (response.status === 429 || providerStatus === 429)
     throw new RateLimitError("Monid’s rate limit was reached. Try again later.");
-  if (response.status === 404)
+  if (response.status === 404 || providerStatus === 404)
     throw new EditionError("Monid couldn’t read this discussion. Try another public thread.");
-  const result = await response.json();
   if (
     response.status === 402 ||
-    result.status === "BLOCKED" ||
-    result.errorCode === "MAX_COST_EXCEEDED"
+    result?.status === "BLOCKED" ||
+    result?.errorCode === "MAX_COST_EXCEEDED"
   )
     throw new EditionError("Check your Monid credit balance, workspace budget and per-call limit.");
-  const data = schema.safeParse(result.output);
-  if (!response.ok || result.status !== "COMPLETED" || !data.success)
+  const data = schema.safeParse(result?.output);
+  if (!response.ok || providerStatus >= 400 || result?.status !== "COMPLETED" || !data.success)
     throw new EditionError("Monid couldn’t retrieve the Reddit " + tool + " data. Please retry.");
   try {
     await mkdir(cacheDir, { recursive: true });
