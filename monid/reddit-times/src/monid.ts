@@ -23,25 +23,28 @@ const post = z.object({
   id: z.string().regex(/^[a-z0-9]+$/i),
   title: z.string(),
   subreddit: z.string(),
-  text: z.string().nullish(),
-  author: z.object({ handle: z.string().nullish() }).nullish(),
+  selftext: z.string().nullish(),
+  author: z.string().nullish(),
 });
-const comments = z.object({
-  comments: z.array(z.object({ author: z.string().nullish(), text: z.string().nullish() })),
+const comment = z.object({
+  author: z.string().nullish(),
+  body: z.string().nullish(),
+  url: z.string().nullish(),
 });
 
+const provider = "scrapecreators";
 const cacheDir = join(process.cwd(), ".next", "cache", "monid");
 const hour = 60 * 60 * 1000;
 
 // Cache only public output, never request headers or the Monid envelope.
 async function run<T>(
-  tool: "post" | "comments" | "search",
-  body: Record<string, string | number>,
+  tool: "post-comments" | "search",
+  queryParams: Record<string, string>,
   schema: z.ZodType<T>,
   signal: AbortSignal,
 ) {
   const key = createHash("sha256")
-    .update(JSON.stringify([tool, body]))
+    .update(JSON.stringify([provider, tool, queryParams]))
     .digest("hex");
   const file = join(cacheDir, key + ".json");
   try {
@@ -57,10 +60,10 @@ async function run<T>(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      provider: "sft",
-      endpoint: "/free/reddit/" + tool,
-      input: { body },
-      maxCost: 0,
+      provider,
+      endpoint: "/reddit/" + tool,
+      input: { queryParams },
+      maxCost: 0.002,
     }),
     signal,
   });
@@ -69,8 +72,14 @@ async function run<T>(
   if (response.status === 404)
     throw new EditionError("Monid couldn’t read this discussion. Try another public thread.");
   const result = await response.json();
+  if (
+    response.status === 402 ||
+    result.status === "BLOCKED" ||
+    result.errorCode === "MAX_COST_EXCEEDED"
+  )
+    throw new EditionError("Check your Monid credit balance, workspace budget and per-call limit.");
   const data = schema.safeParse(result.output);
-  if (!response.ok || !data.success)
+  if (!response.ok || result.status !== "COMPLETED" || !data.success)
     throw new EditionError("Monid couldn’t retrieve the Reddit " + tool + " data. Please retry.");
   try {
     await mkdir(cacheDir, { recursive: true });
@@ -87,51 +96,71 @@ function source(p: z.infer<typeof post>): Source {
   return {
     url: "https://www.reddit.com/comments/" + p.id + "/",
     title: p.title,
-    author: p.author?.handle ?? "[deleted]",
-    text: (p.text || p.title).slice(0, 2400),
+    author: p.author ?? "[deleted]",
+    text: (p.selftext || p.title).slice(0, 2400),
+  };
+}
+
+function commentSource(reply: z.infer<typeof comment>): Source | undefined {
+  const text = reply.body?.trim();
+  if (!text || /^\[(deleted|removed)\]$/i.test(text) || !reply.url || !postId(reply.url)) return;
+  return {
+    author: reply.author ?? "[deleted]",
+    text: text.slice(0, 1400),
+    url: reply.url,
   };
 }
 
 export async function readThread(id: string, signal: AbortSignal) {
-  const [thread, replies] = await Promise.all([
-    run("post", { post: id }, post, signal),
-    run("comments", { post: id, limit: 20 }, comments, signal),
-  ]);
-  const original = source(thread);
-  const sources: Source[] = [original];
-  for (const comment of replies.comments) {
-    if (!comment.text?.trim() || /^\[(deleted|removed)\]$/i.test(comment.text)) continue;
-    sources.push({
-      author: comment.author ?? "[deleted]",
-      text: comment.text.slice(0, 1400),
-      url: original.url,
-    });
-  }
-  if (sources.length < 2)
-    throw new EditionError("This thread has no readable comments. Try another discussion.");
-  return { title: thread.title, subreddit: thread.subreddit, url: original.url, sources };
-}
-
-export async function search(query: string, id: string, expand: boolean, signal: AbortSignal) {
-  const results = await run(
-    "search",
-    { query, limit: 8, postedWithin: "all-time" },
-    z.object({ posts: z.array(post) }),
+  const { post: thread, comments } = await run(
+    "post-comments",
+    { url: "https://www.reddit.com/comments/" + id + "/", sort: "confidence" },
+    z.object({ success: z.literal(true), post, comments: z.array(comment) }),
     signal,
   );
-  const matches = results.posts.filter((p) => p.id !== id);
-  // Search snippets can end before the author describes the outcome.
-  return Promise.all(
-    matches.map(async (match, index) => {
-      if (expand && index < 2 && match.text?.endsWith("…")) {
-        try {
-          const full = await run("post", { post: match.id }, post, signal);
-          return { ...source(full), text: (full.text || full.title).slice(0, 8000) };
-        } catch (error) {
-          if (signal.aborted || !(error instanceof EditionError)) throw error;
-        }
-      }
-      return source(match);
-    }),
+  const original = source(thread);
+  const replies: Source[] = [];
+  for (const reply of comments) {
+    const cited = commentSource(reply);
+    if (cited) replies.push(cited);
+    if (replies.length === 20) break;
+  }
+  if (!replies.length)
+    throw new EditionError("This thread has no readable comments. Try another discussion.");
+  return {
+    title: thread.title,
+    subreddit: thread.subreddit,
+    url: original.url,
+    sources: [original, ...replies],
+  };
+}
+
+export async function search(query: string, id: string, switchBack: boolean, signal: AbortSignal) {
+  // Look for first-hand accounts in replies when readers challenge an alternative.
+  if (switchBack) {
+    const result = await run(
+      "search",
+      { query, filter: "comments", sort: "relevance" },
+      z.object({
+        success: z.literal(true),
+        comments: z.array(comment.extend({ post: z.object({ title: z.string() }) })),
+      }),
+      signal,
+    );
+    const matches: Source[] = [];
+    for (const reply of result.comments) {
+      if (!reply.url || postId(reply.url) === id) continue;
+      const cited = commentSource(reply);
+      if (cited) matches.push({ ...cited, title: reply.post.title });
+      if (matches.length === 8) break;
+    }
+    return matches;
+  }
+  const results = await run(
+    "search",
+    { query, filter: "posts", sort: "relevance" },
+    z.object({ success: z.literal(true), posts: z.array(post) }),
+    signal,
   );
+  return results.posts.filter((p) => p.id !== id).slice(0, 8).map(source);
 }
