@@ -31,6 +31,11 @@ const comment = z.object({
   body: z.string().nullish(),
   url: z.string().nullish(),
 });
+const threadComment = comment.extend({
+  get replies() {
+    return z.object({ items: z.array(threadComment).nullish() }).nullish();
+  },
+});
 
 const provider = "scrapecreators";
 const cacheDir = join(process.cwd(), ".next", "cache", "monid");
@@ -43,8 +48,10 @@ async function run<T>(
   schema: z.ZodType<T>,
   signal: AbortSignal,
 ) {
+  // Earlier thread cache entries omitted the reply tree.
+  const cacheName = tool === "post-comments" ? "post-comments-v2" : tool;
   const key = createHash("sha256")
-    .update(JSON.stringify([provider, tool, queryParams]))
+    .update(JSON.stringify([provider, cacheName, queryParams]))
     .digest("hex");
   const file = join(cacheDir, key + ".json");
   try {
@@ -116,15 +123,18 @@ export async function readThread(id: string, signal: AbortSignal) {
   const { post: thread, comments } = await run(
     "post-comments",
     { url: "https://www.reddit.com/comments/" + id + "/", sort: "confidence" },
-    z.object({ success: z.literal(true), post, comments: z.array(comment) }),
+    z.object({ success: z.literal(true), post, comments: z.array(threadComment) }),
     signal,
   );
   const original = source(thread);
   const replies: Source[] = [];
-  for (const reply of comments) {
+  // Keep top-level ordering, then fill remaining places from replies, even under removed parents.
+  const queue = [...comments];
+  for (const reply of queue) {
     const cited = commentSource(reply);
     if (cited) replies.push(cited);
     if (replies.length === 20) break;
+    if (reply.replies?.items) queue.push(...reply.replies.items);
   }
   if (!replies.length)
     throw new EditionError("This thread has no readable comments. Try another discussion.");
