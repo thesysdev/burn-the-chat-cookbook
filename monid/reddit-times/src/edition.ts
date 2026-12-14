@@ -40,12 +40,13 @@ export function monthlyRate(quote: string) {
   );
   if (match?.index === undefined) return null;
 
-  // Only treat currency labels next to the rate as currency, e.g. CAD software can cost USD.
-  const before = quote.slice(0, match.index);
-  const after = quote.slice(match.index + match[0].length);
-  if (/\b(?:CAD|AUD|NZD|HKD|SGD|Canadian dollars?|Australian dollars?)\s*$/i.test(before))
+  // Check price qualifiers like "in CAD" without treating "CAD software" as a currency.
+  const before = quote.slice(0, match.index).replace(/[\s:),]+$/, "");
+  const after = quote.slice(match.index + match[0].length)
+    .replace(/^[\s,(:–—-]+(?:in\s+)?/i, "");
+  if (/\b(?:CAD|AUD|NZD|HKD|SGD|Canadian dollars?|Australian dollars?)$/i.test(before))
     return null;
-  if (/^\s*\(?(?:CAD|AUD|NZD|HKD|SGD|Canadian dollars?|Australian dollars?)\b/i.test(after))
+  if (/^(?:CAD|AUD|NZD|HKD|SGD|Canadian dollars?|Australian dollars?)\b/i.test(after))
     return null;
   return Math.round(Number(match[1]) * 100);
 }
