@@ -85,6 +85,7 @@ function checkedProgram(
     return;
 
   const calls: string[] = [];
+  const products = new Set<string>();
   const eligible = sources.some((source) =>
     sentences(source).some((sentence) => monthlyRate(sentence) !== null),
   );
@@ -113,7 +114,11 @@ function checkedProgram(
       }
     }
     if (name === "Lead" && (selection || (block.props.kind === "cost" && !eligible))) continue;
-    if (name === "Option" && selection?.kind !== "compare") continue;
+    if (name === "Option") {
+      const product = block.props.name.trim().toLowerCase();
+      if (selection?.kind !== "compare" || products.has(product)) continue;
+      products.add(product);
+    }
     if (selection?.kind === "cost" && name !== "Rate") continue;
     const args = Object.values(props).map((value) => JSON.stringify(value));
     calls.push(name + "(" + args.join(", ") + ")");
@@ -123,6 +128,7 @@ function checkedProgram(
     (!calls.some((c) => c.startsWith("Lead(")) || !calls.some((c) => c.startsWith("Quote(")))
   )
     return;
+  if (selection?.kind === "compare" && products.size < 2) return;
   if (!calls.length && selection?.kind !== "back") return;
   if (!calls.length)
     return 'root = Paper("No clear return story", "The search did not turn up a verifiable account of switching back. Try another alternative.", [])';
