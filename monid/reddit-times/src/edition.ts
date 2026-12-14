@@ -13,24 +13,26 @@ export type Edition = {
   program: string;
   query?: string;
   found?: number;
+  searchLimited?: boolean;
 };
 
 export type Selection = {
-  kind: "cost" | "research" | "back";
+  kind: "cost" | "research" | "compare" | "back";
   topic: string;
   label: string;
 };
 
-export function excerpt(source: Source | undefined, words: string) {
-  const normalize = (s: string) => s.replace(/\s+/g, " ").trim();
-  const quote = normalize(words);
-  return source && quote && normalize(source.text).includes(quote) ? quote : null;
+// Split identically on the server and client. Model output only selects text.
+export function sentences(source: Source) {
+  return source.text
+    .trim()
+    .split(/(?<=[.!?。！？])\s+|\n+/u)
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 // Only accept explicit monthly per-person dollar amounts. Never infer a billing period.
-export function monthlyRate(source: Source | undefined, words: string) {
-  const quote = excerpt(source, words);
-  if (!quote) return null;
+export function monthlyRate(quote: string) {
   const match = quote.match(
     /\$(\d{1,6}(?:\.\d{1,2})?)\s*(?:(?:per |a |\/\s*)(?:seat|user|person)\s*(?:per |a |\/\s*)month|(?:per |a |\/\s*)month\s*(?:per |a |\/\s*)(?:seat|user|person))\b/i,
   );

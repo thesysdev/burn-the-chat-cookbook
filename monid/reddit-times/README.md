@@ -30,7 +30,7 @@ Paste a public post URL containing `/comments/` or a `https://redd.it/<post-id>`
 
 ### Read the thread
 
-[The Monid client](./src/monid.ts) extracts a post ID and calls two tools in parallel. On follow-up requests the server reads the thread again so it can verify the evidence independently.
+[The Monid client](./src/monid.ts) extracts a post ID and calls two tools in parallel. The server reuses successful public responses for an hour in the local Next.js cache. If Monid rate-limits a search, the app labels follow-ups based on the original thread. Switch-back searches require related posts, so the app asks you to retry when those are unavailable.
 
 | Monid endpoint | Input | Use |
 | --- | --- | --- |
@@ -45,16 +45,16 @@ Paste a public post URL containing `/comments/` or a `https://redd.it/<post-id>`
 ```text
 root = Paper("The price of an empty seat", "One team is rethinking its wiki bill.", [cost, voice])
 cost = Lead("Too expensive", "Estimate the yearly bill.", "cost", "Team subscriptions")
-voice = Quote(1, "We paid $12 per seat per month for Notion.")
+voice = Quote(1, 0)
 ```
 
-The route parses the program, checks source indexes and filters out excerpts missing from the cited text after whitespace normalization. [The page](./src/app/page.tsx) renders the checked program with OpenUI’s `Renderer`. Expand an attribution to inspect the retrieved text and open the original thread. Headlines, summaries and trade-offs are model interpretations.
+The server numbers the sentences in each source. The model picks a source and a sentence by index. For example, `Quote(1, 0)` selects the first sentence of the first comment. The route checks both indexes, and [the page](./src/app/page.tsx) renders the original words with OpenUI’s `Renderer`. Expand an attribution to inspect the retrieved text and open the original thread. Headlines, summaries and trade-offs are model interpretations.
 
 ### Follow a lead
 
 The cost lead asks for `Rate` blocks. [The rate parser](./src/edition.ts) reads explicit monthly dollar prices per seat, person or user from the excerpt. The slider calculates annual totals locally in cents.
 
-A research lead searches Reddit and can return `Option` blocks with setup effort and trade-offs. Select an option to search for its name plus “switched back”. The server tries to expand up to two truncated posts. It looks for a quote with return language from the new results and shows an empty finding when none qualifies. Expand the search results to check the direction of a move and read each discussion in context.
+Research leads search Reddit for more perspectives. Product comparison leads can also return `Option` blocks with setup effort and trade-offs. Select an option to search for its name plus “switched back”. The server tries to expand up to two truncated posts. It looks for a quote with return language from the new results and shows an empty finding when none qualifies. Expand the search results to check the direction of a move and read each discussion in context.
 
 ## Verify
 

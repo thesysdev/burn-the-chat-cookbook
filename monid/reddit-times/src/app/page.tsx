@@ -52,7 +52,7 @@ export default function Page() {
     <main className={dark ? "dark" : ""}>
       <div className="paper">
         <header>
-          <div className="tag">{front.url ? "Live edition" : "Sample edition"}</div>
+          <div className="tag">{front.url ? "Reddit edition" : "Sample edition"}</div>
           <div className="masthead">The Reddit Times</div>
           <button aria-label="Toggle theme" onClick={() => setDark(!dark)}>
             {dark ? <Sun /> : <Moon />}
@@ -119,6 +119,9 @@ export default function Page() {
             >
               <Renderer library={library} response={edition.program} isStreaming={false} />
             </DeskContext.Provider>
+            {edition.searchLimited && (
+              <p>Based on the original thread. Monid’s search rate limit was reached.</p>
+            )}
             {edition.query && (
               <details className="sources">
                 <summary>

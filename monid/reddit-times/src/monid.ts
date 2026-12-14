@@ -1,7 +1,11 @@
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { z } from "zod/v4";
 import type { Source } from "./edition";
 
 export class EditionError extends Error {}
+export class RateLimitError extends EditionError {}
 
 export function postId(link: string) {
   try {
@@ -26,12 +30,26 @@ const comments = z.object({
   comments: z.array(z.object({ author: z.string().nullish(), text: z.string().nullish() })),
 });
 
+const cacheDir = join(process.cwd(), ".next", "cache", "monid");
+const hour = 60 * 60 * 1000;
+
+// Cache only public output, never request headers or the Monid envelope.
 async function run<T>(
   tool: "post" | "comments" | "search",
   body: Record<string, string | number>,
   schema: z.ZodType<T>,
   signal: AbortSignal,
 ) {
+  const key = createHash("sha256")
+    .update(JSON.stringify([tool, body]))
+    .digest("hex");
+  const file = join(cacheDir, key + ".json");
+  try {
+    const cached = JSON.parse(await readFile(file, "utf8"));
+    if (Date.now() - cached.savedAt < hour) return schema.parse(cached.output);
+  } catch {
+    // Missing or invalid data is a cache miss.
+  }
   const response = await fetch("https://api.monid.ai/v1/run", {
     method: "POST",
     headers: {
@@ -47,13 +65,21 @@ async function run<T>(
     signal,
   });
   if (response.status === 429)
-    throw new EditionError("Monid’s rate limit was reached. Try again later.");
+    throw new RateLimitError("Monid’s rate limit was reached. Try again later.");
   if (response.status === 404)
     throw new EditionError("Monid couldn’t read this discussion. Try another public thread.");
   const result = await response.json();
   const data = schema.safeParse(result.output);
   if (!response.ok || !data.success)
     throw new EditionError("Monid couldn’t retrieve the Reddit " + tool + " data. Please retry.");
+  try {
+    await mkdir(cacheDir, { recursive: true });
+    const temp = file + "." + randomUUID();
+    await writeFile(temp, JSON.stringify({ savedAt: Date.now(), output: data.data }));
+    await rename(temp, file);
+  } catch {
+    // The recipe also runs on hosts with a read-only filesystem.
+  }
   return data.data;
 }
 

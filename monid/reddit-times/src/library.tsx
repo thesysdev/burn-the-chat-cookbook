@@ -2,7 +2,7 @@ import { createLibrary, defineComponent } from "@openuidev/react-lang";
 import { createContext, useContext, useState } from "react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { z } from "zod/v4";
-import { excerpt, monthlyRate, type Edition, type Selection } from "./edition";
+import { sentences, monthlyRate, type Edition, type Selection } from "./edition";
 
 type Desk = {
   edition: Edition;
@@ -33,11 +33,11 @@ function Citation({ index }: { index: number }) {
 
 const Quote = defineComponent({
   name: "Quote",
-  description: "A short verbatim excerpt from the numbered source.",
-  props: z.object({ index: z.number(), words: z.string() }),
+  description: "Quote(source index, sentence number). Both numbers are zero-based.",
+  props: z.object({ index: z.number(), sentence: z.number() }),
   component: function Quote({ props }) {
     const { edition } = useContext(DeskContext)!;
-    const words = excerpt(edition.sources[props.index], props.words);
+    const words = sentences(edition.sources[props.index])[props.sentence];
     return words ? (
       <blockquote>
         “{words}”<Citation index={props.index} />
@@ -49,11 +49,11 @@ const Quote = defineComponent({
 const Lead = defineComponent({
   name: "Lead",
   description:
-    "Clickable follow-up with a short title, description, cost or research, and a focused Reddit query.",
+    "Clickable follow-up. Use research for stories, compare for product migrations, cost for team pricing.",
   props: z.object({
     label: z.string(),
     description: z.string(),
-    kind: z.enum(["cost", "research"]),
+    kind: z.enum(["cost", "research", "compare"]),
     topic: z.string(),
   }),
   component: function Lead({ props }) {
@@ -78,17 +78,18 @@ const Lead = defineComponent({
 const Rate = defineComponent({
   name: "Rate",
   description:
-    "One subscription, source index and exact excerpt containing the monthly dollar rate per person.",
-  props: z.object({ name: z.string(), index: z.number(), words: z.string() }),
+    "One subscription, source index and sentence number containing the monthly dollar rate per person.",
+  props: z.object({ name: z.string(), index: z.number(), sentence: z.number() }),
   component: function Rate({ props }) {
     const { edition } = useContext(DeskContext)!;
     const count = useContext(Seats);
-    const cents = monthlyRate(edition.sources[props.index], props.words);
+    const words = sentences(edition.sources[props.index])[props.sentence];
+    const cents = monthlyRate(words);
     if (cents === null) return null;
     return (
       <section>
         <h3>{props.name}</h3>
-        <p>{props.words}</p>
+        <p>{words}</p>
         <strong>
           {((cents * 12 * count) / 100).toLocaleString("en-US", {
             style: "currency",
