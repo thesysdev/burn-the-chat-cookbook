@@ -5,6 +5,7 @@ Examples for building generative interfaces with OpenUI.
 ## Providers
 
 - [Nebius](./nebius/) — recipes using Nebius Token Factory.
+- [Monid](./monid/) — turn Reddit discussions into interactive newspapers with ScrapeCreators through Monid.
 
 ## References
 
