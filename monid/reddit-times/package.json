@@ -10,7 +10,7 @@
     "prebuild": "npm run generate",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
-    "verify": "npm run build"
+    "verify": "node --experimental-strip-types --test test/monthly-rate.test.mjs && npm run build"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.2.5",

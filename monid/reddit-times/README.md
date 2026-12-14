@@ -62,4 +62,4 @@ Research leads search Reddit for more perspectives. Product comparison leads ret
 
 ## Verify
 
-Run `npm run verify` to regenerate the OpenUI specification, type-check and build the Next.js app. Use the sample steps above to exercise each path. [Sample programs](./src/sample.ts) are a starting point for experimenting with different layouts offline.
+Run `npm run verify` to test currency handling, regenerate the OpenUI specification, type-check and build the Next.js app. Use the sample steps above to exercise each path. [Sample programs](./src/sample.ts) are a starting point for experimenting with different layouts offline.
