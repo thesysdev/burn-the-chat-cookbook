@@ -42,16 +42,14 @@ export function monthlyRate(quote: string) {
 
   // An explicit US$ or $12 USD identifies the rate even after "converted from CAD,".
   const cents = Math.round(Number(match[1]) * 100);
-  if (/^US|USD/i.test(match[0])) return cents;
+  const suffix = quote.slice(match.index + match[0].length);
+  if (/^US|USD/i.test(match[0]) || /^\s+in USD\b/i.test(suffix)) return cents;
 
-  // For plain dollar amounts, check only nearby currency qualifiers.
+  // A new clause ("..., USD pricing varies") cannot override the currency of the rate.
   const before = quote.slice(0, match.index).replace(/[\s:),]+$/, "");
-  const after = quote
-    .slice(match.index + match[0].length)
-    .replace(/^[\s,(:–—-]+(?:in\s+)?/i, "");
-  if (/^USD\b/i.test(after)) return cents;
   if (/\b(?:CAD|AUD|NZD|HKD|SGD|Canadian dollars?|Australian dollars?)$/i.test(before))
     return null;
+  const after = suffix.replace(/^[\s,(:–—-]+(?:in\s+)?/i, "");
   if (/^(?:CAD|AUD|NZD|HKD|SGD|Canadian dollars?|Australian dollars?)\b/i.test(after))
     return null;
   return cents;
