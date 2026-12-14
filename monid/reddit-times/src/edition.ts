@@ -33,6 +33,8 @@ export function sentences(source: Source) {
 
 // Only accept explicit monthly per-person dollar amounts. Never infer a billing period.
 export function monthlyRate(quote: string) {
+  // Rate references a sentence, so two prices cannot be assigned to products reliably.
+  if (quote.indexOf("$") !== quote.lastIndexOf("$")) return null;
   const match = quote.match(
     /\$(\d{1,6}(?:\.\d{1,2})?)\s*(?:(?:per |a |\/\s*)(?:seat|user|person)\s*(?:per |a |\/\s*)month|(?:per |a |\/\s*)month\s*(?:per |a |\/\s*)(?:seat|user|person))\b/i,
   );

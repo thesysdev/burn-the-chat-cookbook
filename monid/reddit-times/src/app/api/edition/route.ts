@@ -85,7 +85,9 @@ function checkedProgram(
     return;
 
   const calls: string[] = [];
-  const eligible = sources.some((s) => monthlyRate(s.text) !== null);
+  const eligible = sources.some((source) =>
+    sentences(source).some((sentence) => monthlyRate(sentence) !== null),
+  );
   for (const block of blocks) {
     if (!block || block.partial || block.hasDynamicProps) return;
     const name = block.typeName as keyof typeof blockSchemas;
@@ -190,7 +192,7 @@ export async function POST(request: Request) {
       title: source.title,
       sentences: sentences(source).map((text, number) => ({ number, text })),
       related: index >= thread.sources.length,
-      eligible: monthlyRate(source.text) !== null,
+      eligible: sentences(source).some((sentence) => monthlyRate(sentence) !== null),
     }));
     const client = new OpenAI({ maxRetries: 0 });
     for (let attempt = 0; attempt < 2; attempt++) {
