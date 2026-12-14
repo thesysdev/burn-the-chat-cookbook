@@ -146,6 +146,21 @@ function checkedProgram(
 }
 
 export async function POST(request: Request) {
+  // Only the local UI or a configured access-controlled preview may start paid work.
+  const origin = request.headers.get("origin");
+  const host = request.headers.get("host");
+  const local = host && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
+  const sameLocalOrigin = local && (origin === "http://" + host || origin === "https://" + host);
+  if (!origin || (!sameLocalOrigin && origin !== process.env.EDITION_ORIGIN))
+    return Response.json(
+      { error: "Open the recipe in its local or private preview app." },
+      { status: 403 },
+    );
+  if (
+    request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json"
+  )
+    return Response.json({ error: "Expected a JSON request." }, { status: 415 });
+
   const input = requestSchema.safeParse(await request.json().catch(() => null));
   const id = input.success && postId(input.data.url);
   if (!input.success || !id)

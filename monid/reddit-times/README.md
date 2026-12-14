@@ -24,6 +24,8 @@ Open [localhost:3000](http://localhost:3000). The sample uses fictional comments
 
 Copy [.env.example](./.env.example) to `.env.local` in this directory. Set `MONID_API_KEY` and `OPENAI_API_KEY`, then restart the server. Both keys stay on the server. Monid requests set `maxCost: 0` and count toward its free limits. OpenAI generation is billed separately.
 
+Run the recipe on loopback. For a private preview, put the app behind an authenticated proxy and set `EDITION_ORIGIN` to the exact browser origin, including the scheme and port. The route checks the browser origin. The proxy must authenticate users and restrict access to paid requests.
+
 Paste a public post URL containing `/comments/` or a `https://redd.it/<post-id>` link and select **Print edition**. For Reddit share links containing `/s/`, open the post first and copy its full URL. The model chooses leads from the retrieved comments, so different discussions produce different tools.
 
 ## How the recipe works
